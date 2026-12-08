@@ -19,7 +19,6 @@
             --duo-green: #58cc02;
             --duo-green-hover: #46a302;
             --batman-color: #333333;
-            --miyuki-color: #2cb3f0;
             --bg-color: #f7f7f7;
             --card-bg: #ffffff;
             --text-main: #3c3c3c;
@@ -95,23 +94,6 @@
             margin-bottom: 20px;
             border: 2px solid var(--border-color);
         }
-        .tabs {
-            display: flex;
-            gap: 10px;
-            margin-bottom: 20px;
-        }
-        .tab {
-            flex: 1;
-            padding: 12px;
-            text-align: center;
-            background: var(--bg-color);
-            border: 2px solid var(--border-color);
-            border-radius: 8px;
-            cursor: pointer;
-            font-weight: bold;
-        }
-        .tab.active { background: var(--duo-green); color: white; border-color: var(--duo-green); }
-
         /* BOUTONS ET INPUTS */
         input {
             padding: 10px;
@@ -218,34 +200,6 @@
             transition: transform .18s, box-shadow .18s;
         }
         .card:hover { transform: translateY(-2px); box-shadow: 0 6px 0 var(--border-color), 0 12px 26px rgba(0,0,0,.06); }
-
-        /* — Tabs comptes : pep's par personnage — */
-        .tabs { gap: 12px; }
-        .tab {
-            border-radius: 14px;
-            box-shadow: 0 3px 0 var(--border-color);
-            transition: .12s;
-            font-weight: 800;
-            text-transform: uppercase;
-            letter-spacing: .03em;
-            font-size: .92em;
-        }
-        .tab:active { transform: translateY(3px); box-shadow: none; }
-        #tab1.active {
-            background: linear-gradient(160deg, #474747, var(--batman-color));
-            border-color: #222; color: var(--duo-yellow);
-            box-shadow: 0 3px 0 #1a1a1a, 0 6px 18px rgba(0,0,0,.25);
-        }
-        #tab2.active {
-            background: linear-gradient(160deg, #5ac8ff, var(--miyuki-color));
-            border-color: #1795cc; color: #fff;
-            box-shadow: 0 3px 0 #1795cc, 0 6px 18px rgba(44,179,240,.35);
-        }
-        #tab3.active {
-            background: linear-gradient(160deg, #c084fc, #a560f0);
-            border-color: #8a3fe0; color: #fff;
-            box-shadow: 0 3px 0 #8a3fe0, 0 6px 18px rgba(165,96,240,.35);
-        }
 
         /* — Boutons : 3D press Duolingo — */
         button.btn-main {
@@ -388,10 +342,6 @@
         }
         .stats-acc-1 { border-color: #444; }
         .stats-acc-1 .stats-acc-name { color: var(--batman-color); }
-        .stats-acc-2 { border-color: rgba(44,179,240,.55); }
-        .stats-acc-2 .stats-acc-name { color: var(--miyuki-color); }
-        .stats-acc-3 { border-color: rgba(165,96,240,.55); }
-        .stats-acc-3 .stats-acc-name { color: #a560f0; }
         .stats-acc-name { font-weight: 900; font-size: 1.1em; margin-bottom: 10px; }
 
         .stats-table { width: 100%; border-collapse: collapse; font-size: .9em; margin-bottom: 10px; }
@@ -670,12 +620,6 @@
 
     <div class="container">
         <!-- TABS COMPTES -->
-        <div class="tabs" id="globalTabs">
-            <div class="tab active" onclick="switchAccount(1)" id="tab1">Batman</div>
-            <div class="tab" onclick="switchAccount(2)" id="tab2">Miyuki</div>
-            <div class="tab" onclick="switchAccount(3)" id="tab3">Enzo</div>
-        </div>
-
         <div id="page-suivi" class="page active">
             <div class="card week-card">
                 <button class="photo-side-btn" id="photoBtn" onclick="openPhotoModal()"><span id="photoBtnTxt">📷 Insérer une photo</span></button>
@@ -697,7 +641,6 @@
                     <canvas id="xpChart"></canvas>
                 </div>
                 <div class="inactive-hint">💤 Touche un jour à 0 XP sur le graphique pour le marquer <b>inactif</b> (re-touche pour annuler)</div>
-                <button class="btn-main btn-compare" id="compareBtn" onclick="toggleCompare()">Comparer </button>
             </div>
 
             <!-- GRAPHIQUE MENSUEL -->
@@ -763,28 +706,24 @@
 
     <script>
         let currentAccount = 1;
-        let isComparing = false;
         let weekOffset = 0;
         let monthOffset = 0;
         let xpChartInstance = null;
         let monthChartInstance = null;
         let editingIndex = null; // index de la session en cours de modification
 
-        // BDD Sessions (3 comptes)
-        let db = JSON.parse(localStorage.getItem('weeklingo_db')) || { 1: [], 2: [], 3: [] };
-        if (!db[3]) db[3] = []; // migration douce : ajout du compte Enzo
+        // BDD Sessions (compte Batman)
+        let db = JSON.parse(localStorage.getItem('weeklingo_db')) || { 1: [] };
+        if (!db[1]) db[1] = [];
 
-        const ACCOUNT_NAMES = { 1: 'Batman', 2: 'Miyuki', 3: 'Enzo' };
-        const ACCOUNT_COLORS = { 1: '#333333', 2: '#2cb3f0', 3: '#a560f0' };
-        const ACCOUNT_EMOJIS = { 1: '🦇', 2: '❄️', 3: '⚡' };
+        const ACCOUNT_NAMES = { 1: 'Batman' };
+        const ACCOUNT_EMOJIS = { 1: '🦇' };
 
         // Records manuels (jour avec le plus d'XP / leçons, modifiables)
         let recordsDb = JSON.parse(localStorage.getItem('weeklingo_records')) || {
-            1: { xp: { val: 0, date: '' }, lessons: { val: 0, date: '' } },
-            2: { xp: { val: 0, date: '' }, lessons: { val: 0, date: '' } },
-            3: { xp: { val: 0, date: '' }, lessons: { val: 0, date: '' } }
+            1: { xp: { val: 0, date: '' }, lessons: { val: 0, date: '' } }
         };
-        [1,2,3].forEach(a => { if (!recordsDb[a]) recordsDb[a] = { xp:{val:0,date:''}, lessons:{val:0,date:''} }; });
+        [1].forEach(a => { if (!recordsDb[a]) recordsDb[a] = { xp:{val:0,date:''}, lessons:{val:0,date:''} }; });
 
         function formatDateFr(dateStr) {
             if (!dateStr) return '—';
@@ -795,10 +734,10 @@
         // Jours inactifs (par compte, par date)
         let inactiveDays = JSON.parse(localStorage.getItem('weeklingo_inactive_days')) || null;
         if (!inactiveDays) {
-            inactiveDays = { 1: [], 2: [], 3: [] };
+            inactiveDays = { 1: [] };
             // Migration : anciennes semaines inactives -> 7 jours inactifs chacune
             const oldWeeks = JSON.parse(localStorage.getItem('weeklingo_inactive')) || {};
-            [1,2,3].forEach(a => {
+            [1].forEach(a => {
                 (oldWeeks[a] || []).forEach(weekKey => {
                     const start = new Date(weekKey + 'T12:00:00');
                     for (let i = 0; i < 7; i++) {
@@ -810,7 +749,7 @@
             });
             localStorage.setItem('weeklingo_inactive_days', JSON.stringify(inactiveDays));
         }
-        [1,2,3].forEach(a => { if (!inactiveDays[a]) inactiveDays[a] = []; });
+        [1].forEach(a => { if (!inactiveDays[a]) inactiveDays[a] = []; });
 
         let currentWeekKey = '';   // date de début de la semaine affichée
         let currentWeekDates = []; // les 7 dates affichées
@@ -826,8 +765,8 @@
         }
 
         // Début de semaine personnalisé par compte (date libre, car Duolingo varie)
-        let weekStartDb = JSON.parse(localStorage.getItem('weeklingo_weekstart')) || { 1: '', 2: '', 3: '' };
-        [1,2,3].forEach(a => { if (weekStartDb[a] === undefined) weekStartDb[a] = ''; });
+        let weekStartDb = JSON.parse(localStorage.getItem('weeklingo_weekstart')) || { 1: '' };
+        [1].forEach(a => { if (weekStartDb[a] === undefined) weekStartDb[a] = ''; });
 
         function setWeekStart(dateStr) {
             if (!dateStr) return;
@@ -853,22 +792,6 @@
         document.getElementById('dateInput').valueAsDate = new Date();
         document.getElementById('dateInput').addEventListener('change', checkSundayDisplay);
         checkSundayDisplay();
-
-        function switchAccount(accNum) {
-            currentAccount = accNum;
-            [1, 2, 3].forEach(n => document.getElementById('tab' + n).classList.toggle('active', accNum === n));
-            isComparing = false; 
-            document.getElementById('compareBtn').innerText = " Comparer ";
-            updateView();
-        }
-
-        function toggleCompare() {
-            isComparing = !isComparing;
-            const btn = document.getElementById('compareBtn');
-            btn.innerText = isComparing ? "❌ Arrêter la comparaison" : " Comparer ";
-            updateChartAndSummary();
-            updateMonthChart();
-        }
 
         // --- LOGIQUE SUIVI (CHART & DATES) ---
         function changeWeek(offset) {
@@ -899,50 +822,32 @@
                 labels.push(String(d));
             }
 
-            const dataByAcc = {};
-            [1, 2, 3].forEach(acc => { dataByAcc[acc] = getChartDataForAccount(acc, dates); });
+            const dataByAcc = { 1: getChartDataForAccount(1, dates) };
 
             // Totaux du mois pour le compte actif
             const monthEntries = db[currentAccount].filter(e => dates.includes(e.date));
             document.getElementById('monthlySummary').innerText = monthEntries.reduce((s, e) => s + e.xpGained, 0);
             document.getElementById('monthlyLessons').innerText = monthEntries.reduce((s, e) => s + e.lessons, 0);
 
-            let datasetsConfig;
-            if (isComparing) {
-                datasetsConfig = [1, 2, 3].map(acc => ({
-                    label: ACCOUNT_NAMES[acc],
-                    data: dataByAcc[acc],
-                    borderColor: ACCOUNT_COLORS[acc],
-                    backgroundColor: ACCOUNT_COLORS[acc],
-                    tension: 0.3,
-                    borderWidth: 2,
-                    pointRadius: 4,
-                    pointHoverRadius: 6,
-                    pointBackgroundColor: '#ffffff',
-                    pointBorderColor: ACCOUNT_COLORS[acc],
-                    pointBorderWidth: 2
-                }));
-            } else {
-                datasetsConfig = [{
-                    label: 'XP Gagné',
-                    data: dataByAcc[currentAccount],
-                    borderColor: '#58cc02',
-                    backgroundColor: '#58cc02',
-                    tension: 0.3,
-                    borderWidth: 2,
-                    pointRadius: 4,
-                    pointHoverRadius: 6,
-                    pointBackgroundColor: '#ffffff',
-                    pointBorderColor: '#58cc02',
-                    pointBorderWidth: 2
-                }];
-            }
+            const datasetsConfig = [{
+                label: 'XP Gagné',
+                data: dataByAcc[currentAccount],
+                borderColor: '#58cc02',
+                backgroundColor: '#58cc02',
+                tension: 0.3,
+                borderWidth: 2,
+                pointRadius: 4,
+                pointHoverRadius: 6,
+                pointBackgroundColor: '#ffffff',
+                pointBorderColor: '#58cc02',
+                pointBorderWidth: 2
+            }];
 
             const ctx = document.getElementById('monthChart').getContext('2d');
             if (monthChartInstance) {
                 monthChartInstance.data.labels = labels;
                 monthChartInstance.data.datasets = datasetsConfig;
-                monthChartInstance.options.plugins.legend.display = isComparing;
+                monthChartInstance.options.plugins.legend.display = false;
                 monthChartInstance.update();
             } else {
                 monthChartInstance = new Chart(ctx, {
@@ -950,7 +855,7 @@
                     data: { labels, datasets: datasetsConfig },
                     options: {
                         responsive: true, maintainAspectRatio: false,
-                        plugins: { legend: { display: isComparing } },
+                        plugins: { legend: { display: false } },
                         scales: {
                             y: { beginAtZero: true },
                             x: { ticks: { autoSkip: true, maxTicksLimit: 16 }, grid: { display: false } }
@@ -1012,8 +917,8 @@
                 currentFriday = new Date(anchorDate);
                 currentFriday.setDate(anchorDate.getDate() + (cycles + weekOffset) * 7);
             } else {
-                // Défaut : Enzo = samedi (6), les autres = vendredi (5)
-                const weekStartDay = (currentAccount === 3) ? 6 : 5;
+                // Début de semaine par défaut : vendredi
+                const weekStartDay = 5;
                 const daysSinceStart = (now.getDay() - weekStartDay + 7) % 7;
                 currentFriday = new Date(now);
                 currentFriday.setDate(now.getDate() - daysSinceStart + (weekOffset * 7));
@@ -1044,10 +949,7 @@
             const inactiveFlags = datesDb.map(d => inactiveDays[currentAccount].includes(d));
             currentInactiveFlags = inactiveFlags;
 
-            const dataAcc1 = getChartDataForAccount(1, datesDb);
-            const dataAcc2 = getChartDataForAccount(2, datesDb);
-            const dataAcc3 = getChartDataForAccount(3, datesDb);
-            const dataByAcc = { 1: dataAcc1, 2: dataAcc2, 3: dataAcc3 };
+            const dataByAcc = { 1: getChartDataForAccount(1, datesDb) };
 
             const totalCurrent = dataByAcc[currentAccount].reduce((a,b)=>a+b, 0);
             document.getElementById('weeklySummary').innerText = totalCurrent;
@@ -1061,45 +963,28 @@
             const ctx = document.getElementById('xpChart').getContext('2d');
             let datasetsConfig = [];
 
-            // Un jour inactif coupe la courbe (null) — hors mode comparaison
-            const cutData = (data) => data.map((v, i) => inactiveFlags[i] && !isComparing ? null : v);
+            // Un jour inactif coupe la courbe (null)
+            const cutData = (data) => data.map((v, i) => inactiveFlags[i] ? null : v);
 
-            if (isComparing) {
-                datasetsConfig = [1, 2, 3].map(acc => ({
-                    label: ACCOUNT_NAMES[acc],
-                    data: dataByAcc[acc],
-                    borderColor: ACCOUNT_COLORS[acc],
-                    backgroundColor: ACCOUNT_COLORS[acc],
-                    tension: 0.3,
-                    borderWidth: 3,
-                    pointRadius: 6,
-                    pointBackgroundColor: '#ffffff',
-                    pointBorderWidth: 2,
-                    spanGaps: false
-                }));
-            } else {
-                // Retour au vert Duolingo par défaut pour la vue unique
-                datasetsConfig = [{
-                    label: 'XP Gagné',
-                    data: cutData(dataByAcc[currentAccount]),
-                    borderColor: '#58cc02', 
-                    backgroundColor: '#58cc02', 
-                    borderWidth: 3,
-                    pointRadius: 6,
-                    pointHoverRadius: 8,
-                    pointBackgroundColor: '#ffffff',
-                    pointBorderColor: '#58cc02',
-                    pointBorderWidth: 2,
-                    tension: 0.3,
-                    spanGaps: false
-                }];
-            }
+            datasetsConfig = [{
+                label: 'XP Gagné',
+                data: cutData(dataByAcc[currentAccount]),
+                borderColor: '#58cc02',
+                backgroundColor: '#58cc02',
+                borderWidth: 3,
+                pointRadius: 6,
+                pointHoverRadius: 8,
+                pointBackgroundColor: '#ffffff',
+                pointBorderColor: '#58cc02',
+                pointBorderWidth: 2,
+                tension: 0.3,
+                spanGaps: false
+            }];
 
             // Plugin : écrit "INACTIF" verticalement au-dessus des jours inactifs
             const inactivePlugin = {
                 id: 'inactiveDaysPlugin',
                 afterDatasetsDraw(chart) {
-                    if (isComparing) return;
                     const { ctx: c, chartArea, scales } = chart;
                     if (!chartArea) return;
                     currentInactiveFlags.forEach((flag, i) => {
@@ -1134,10 +1019,9 @@
                     data: { labels: chartLabels, datasets: datasetsConfig },
                     options: {
                         responsive: true, maintainAspectRatio: false,
-                        plugins: { legend: { display: isComparing } },
+                        plugins: { legend: { display: false } },
                         scales: { y: { beginAtZero: true } },
                         onClick: (evt, elements, chart) => {
-                            if (isComparing) return;
                             const x = chart.scales.x;
                             const idx = Math.round(x.getValueForPixel(evt.native.offsetX !== undefined ? evt.native.offsetX : evt.x));
                             if (idx < 0 || idx > 6 || !currentWeekDates[idx]) return;
@@ -1328,7 +1212,7 @@
             const yearSince = isoDaysAgo(365);
             let out = '';
 
-            [1, 2, 3].forEach(acc => {
+            [1].forEach(acc => {
                 const mois = sumPeriod(acc, monthSince);
                 const an = sumPeriod(acc, yearSince);
                 const tout = sumPeriod(acc, null);
@@ -1390,13 +1274,13 @@
                 app: 'weeklingo',
                 version: 1,
                 exportedAt: new Date().toISOString(),
-                db: db,
-                records: recordsDb,
-                league: leagueDb,
+                db: { 1: db[1] || [] },
+                records: { 1: recordsDb[1] },
+                league: { 1: leagueDb[1] },
                 leagueLastWeek: localStorage.getItem('weeklingo_league_lastweek') || '',
-                inactiveDays: inactiveDays,
-                weekStart: weekStartDb,
-                photos: photosDb
+                inactiveDays: { 1: inactiveDays[1] || [] },
+                weekStart: { 1: weekStartDb[1] || '' },
+                photos: { 1: photosDb[1] || {} }
             };
             const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
             const a = document.createElement('a');
@@ -1419,20 +1303,20 @@
                         alert("Ce fichier n'est pas une sauvegarde Weeklingo valide.");
                         return;
                     }
-                    if (!confirm('⚠️ Importer cette sauvegarde va REMPLACER toutes les données actuelles (les 3 comptes). Continuer ?')) return;
+                    if (!confirm('⚠️ Importer cette sauvegarde va REMPLACER toutes tes données actuelles. Continuer ?')) return;
 
                     db = payload.db;
-                    [1,2,3].forEach(a => { if (!db[a]) db[a] = []; });
+                    [1].forEach(a => { if (!db[a]) db[a] = []; });
                     localStorage.setItem('weeklingo_db', JSON.stringify(db));
 
                     if (payload.records) {
                         recordsDb = payload.records;
-                        [1,2,3].forEach(a => { if (!recordsDb[a]) recordsDb[a] = { xp:{val:0,date:''}, lessons:{val:0,date:''} }; });
+                        [1].forEach(a => { if (!recordsDb[a]) recordsDb[a] = { xp:{val:0,date:''}, lessons:{val:0,date:''} }; });
                         localStorage.setItem('weeklingo_records', JSON.stringify(recordsDb));
                     }
                     if (payload.league) {
                         leagueDb = payload.league;
-                        [1,2,3].forEach(a => { if (!leagueDb[a]) leagueDb[a] = { league: 'bronze', streak: 1 }; });
+                        [1].forEach(a => { if (!leagueDb[a]) leagueDb[a] = { league: 'bronze', streak: 1 }; });
                         localStorage.setItem('weeklingo_league', JSON.stringify(leagueDb));
                     }
                     if (payload.leagueLastWeek) {
@@ -1440,17 +1324,17 @@
                     }
                     if (payload.inactiveDays) {
                         inactiveDays = payload.inactiveDays;
-                        [1,2,3].forEach(a => { if (!inactiveDays[a]) inactiveDays[a] = []; });
+                        [1].forEach(a => { if (!inactiveDays[a]) inactiveDays[a] = []; });
                         localStorage.setItem('weeklingo_inactive_days', JSON.stringify(inactiveDays));
                     }
                     if (payload.weekStart) {
                         weekStartDb = payload.weekStart;
-                        [1,2,3].forEach(a => { if (weekStartDb[a] === undefined) weekStartDb[a] = ''; });
+                        [1].forEach(a => { if (weekStartDb[a] === undefined) weekStartDb[a] = ''; });
                         localStorage.setItem('weeklingo_weekstart', JSON.stringify(weekStartDb));
                     }
                     if (payload.photos) {
                         photosDb = payload.photos;
-                        [1,2,3].forEach(a => { if (!photosDb[a]) photosDb[a] = {}; });
+                        [1].forEach(a => { if (!photosDb[a]) photosDb[a] = {}; });
                         savePhotosDb();
                     }
 
@@ -1482,8 +1366,8 @@
 
         // --- PHOTOS DE SEMAINE (stats envoyées par Duolingo) ---
         // Structure : { compte: { cléSemaine: dataURL | 'none' } }
-        let photosDb = JSON.parse(localStorage.getItem('weeklingo_photos')) || { 1: {}, 2: {}, 3: {} };
-        [1,2,3].forEach(a => { if (!photosDb[a]) photosDb[a] = {}; });
+        let photosDb = JSON.parse(localStorage.getItem('weeklingo_photos')) || { 1: {} };
+        [1].forEach(a => { if (!photosDb[a]) photosDb[a] = {}; });
 
         function savePhotosDb() {
             try {
@@ -1597,11 +1481,9 @@
 
         // Ligue actuelle par compte (modifiable)
         let leagueDb = JSON.parse(localStorage.getItem('weeklingo_league')) || {
-            1: { league: 'diamant', streak: 8 },
-            2: { league: 'diamant', streak: 4 },
-            3: { league: 'bronze', streak: 1 }
+            1: { league: 'diamant', streak: 8 }
         };
-        [1,2,3].forEach(a => { if (!leagueDb[a]) leagueDb[a] = { league: 'bronze', streak: 1 }; });
+        [1].forEach(a => { if (!leagueDb[a]) leagueDb[a] = { league: 'bronze', streak: 1 }; });
 
         // Clé (lundi) de la semaine de ligue en cours, en tenant compte du dimanche 22h
         function currentLeagueMondayKey() {
@@ -1614,7 +1496,7 @@
             return `${monday.getFullYear()}-${String(monday.getMonth()+1).padStart(2,'0')}-${String(monday.getDate()).padStart(2,'0')}`;
         }
 
-        // Chaque dimanche 22h : +1 semaine de suite pour Batman (1) et Miyuki (2)
+        // Chaque dimanche 22h : +1 semaine de suite pour Batman
         function checkLeagueStreakAutoIncrement() {
             const nowKey = currentLeagueMondayKey();
             let lastKey = localStorage.getItem('weeklingo_league_lastweek');
@@ -1630,7 +1512,7 @@
                 const msWeek = 7 * 24 * 3600 * 1000;
                 const diff = Math.round((new Date(nowKey + 'T00:00:00') - new Date(lastKey + 'T00:00:00')) / msWeek);
                 if (diff > 0) {
-                    [1, 2].forEach(acc => { leagueDb[acc].streak += diff; });
+                    [1].forEach(acc => { leagueDb[acc].streak += diff; });
                     localStorage.setItem('weeklingo_league', JSON.stringify(leagueDb));
                 }
                 localStorage.setItem('weeklingo_league_lastweek', nowKey);
@@ -1807,7 +1689,7 @@ self.addEventListener('fetch', e => {
             const manifest = {
                 name: 'Weeklingo',
                 short_name: 'Weeklingo',
-                description: 'Suivi Duolingo — Batman vs Miyuki',
+                description: 'Suivi Duolingo — Batman',
                 start_url: location.href,
                 scope: location.href,
                 display: 'standalone',
