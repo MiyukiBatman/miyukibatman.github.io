@@ -631,6 +631,7 @@
                 <div class="week-start-row">
                     <label for="weekStartInput">📅 Début de ma semaine :</label>
                     <input type="date" id="weekStartInput" onchange="setWeekStart(this.value)">
+                    <button onclick="resetWeekStart()" title="Revenir au défaut : samedi → vendredi" style="flex:0 0 auto; border:2px solid var(--border-color); background:var(--card-bg); border-radius:12px; padding:8px 12px; font-size:15px; cursor:pointer; font-weight:800; color:var(--duo-green); box-shadow:0 3px 0 var(--border-color);">↺</button>
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:center; font-weight:bold; margin-bottom: 10px; gap:10px; flex-wrap:wrap;">
                     <span>XP du cycle : <span id="weeklySummary" style="color:var(--duo-green);">0</span></span>
@@ -771,6 +772,13 @@
         function setWeekStart(dateStr) {
             if (!dateStr) return;
             weekStartDb[currentAccount] = dateStr;
+            localStorage.setItem('weeklingo_weekstart', JSON.stringify(weekStartDb));
+            weekOffset = 0;
+            updateChartAndSummary();
+        }
+
+        function resetWeekStart() {
+            weekStartDb[currentAccount] = '';
             localStorage.setItem('weeklingo_weekstart', JSON.stringify(weekStartDb));
             weekOffset = 0;
             updateChartAndSummary();
@@ -917,8 +925,8 @@
                 currentFriday = new Date(anchorDate);
                 currentFriday.setDate(anchorDate.getDate() + (cycles + weekOffset) * 7);
             } else {
-                // Début de semaine par défaut : vendredi
-                const weekStartDay = 5;
+                // Début de semaine par défaut : samedi
+                const weekStartDay = 6;
                 const daysSinceStart = (now.getDay() - weekStartDay + 7) % 7;
                 currentFriday = new Date(now);
                 currentFriday.setDate(now.getDate() - daysSinceStart + (weekOffset * 7));
