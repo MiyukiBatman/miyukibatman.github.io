@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr">
-<head> 
+<head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Weeklingo</title>
@@ -665,8 +665,9 @@
                 <div class="form-grid">
                     <div><label>Date</label><input type="date" id="dateInput"></div>
                     <div><label>Leçons</label><input type="number" id="lessonsInput" placeholder="Ex: 5"></div>
-                    <div><label>XP Avant</label><input type="number" id="xpBeforeInput"></div>
-                    <div><label>XP Après</label><input type="number" id="xpAfterInput"></div>
+                    <div><label>XP semaine (auto) 🔒</label><input type="number" id="xpBeforeInput" readonly title="Calculé tout seul : total XP de ta semaine (samedi → vendredi)" style="background:#f1f1f1; color:#999; cursor:not-allowed;"></div>
+                    <div><label>XP à ajouter</label><input type="number" id="xpAddInput" placeholder="Ex: 150" min="0"></div>
+                    <div style="grid-column: span 2; font-size:.85em; font-weight:700; color:#777; margin-top:-2px;">→ Après ajout : <span id="xpAfterPreview" style="color:var(--duo-green); font-weight:800;">0</span> XP</div>
                     
                     <div id="after22hContainer" style="display: none; grid-column: span 2; align-items: flex-start; margin-top: 5px;">
                         <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none;">
@@ -798,8 +799,10 @@
         }
 
         document.getElementById('dateInput').valueAsDate = new Date();
-        document.getElementById('dateInput').addEventListener('change', checkSundayDisplay);
+        document.getElementById('dateInput').addEventListener('change', function() { checkSundayDisplay(); refreshXpAuto(); });
+        document.getElementById('xpAddInput').addEventListener('input', refreshXpAuto);
         checkSundayDisplay();
+        refreshXpAuto();
 
         // --- LOGIQUE SUIVI (CHART & DATES) ---
         function changeWeek(offset) {
@@ -1044,17 +1047,71 @@
             }
         }
 
+        // --- Cycle de la semaine (samedi → vendredi, ou ancre perso) ---
+        function getCycleDates(dateStr) {
+            const p = String(dateStr).split('-');
+            if (p.length !== 3) return [];
+            const date = new Date(+p[0], +p[1] - 1, +p[2], 12);
+            if (isNaN(date)) return [];
+            const anchor = weekStartDb[currentAccount];
+            let start;
+            if (anchor) {
+                const a = new Date(anchor + 'T12:00:00');
+                const diff = Math.floor((date - a) / 86400000);
+                start = new Date(a);
+                start.setDate(a.getDate() + Math.floor(diff / 7) * 7);
+            } else {
+                const offset = (date.getDay() - 6 + 7) % 7; // samedi = 6
+                start = new Date(date);
+                start.setDate(date.getDate() - offset);
+            }
+            const out = [];
+            for (let i = 0; i < 7; i++) {
+                const d = new Date(start);
+                d.setDate(start.getDate() + i);
+                out.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`);
+            }
+            return out;
+        }
+
+        // XP déjà cumulé dans le cycle de la date (excluant l'entrée editingIndex si fournie)
+        function getCycleXp(dateStr, excludeIndex) {
+            const cycleDates = getCycleDates(dateStr);
+            if (cycleDates.length === 0) return 0;
+            const arr = db[currentAccount];
+            let sum = 0;
+            for (let i = 0; i < arr.length; i++) {
+                if (i === excludeIndex) continue;
+                if (cycleDates.includes(arr[i].date)) sum += arr[i].xpGained;
+            }
+            return sum;
+        }
+
+        // Met à jour le champ auto "XP semaine" + l'aperçu "Après ajout"
+        function refreshXpAuto() {
+            const beforeEl = document.getElementById('xpBeforeInput');
+            if (!beforeEl) return;
+            const date = document.getElementById('dateInput').value;
+            const excl = (editingIndex !== null) ? editingIndex : -1;
+            const avant = date ? getCycleXp(date, excl) : 0;
+            beforeEl.value = avant;
+            const add = parseInt(document.getElementById('xpAddInput').value) || 0;
+            const preview = document.getElementById('xpAfterPreview');
+            if (preview) preview.innerText = avant + add;
+        }
+
         // --- LOGIQUE AJOUT / MODIFICATION / HISTORIQUE ---
         function addEntry() {
             const date = document.getElementById('dateInput').value;
             const lessons = parseInt(document.getElementById('lessonsInput').value);
-            const xpBefore = parseInt(document.getElementById('xpBeforeInput').value);
-            const xpAfter = parseInt(document.getElementById('xpAfterInput').value);
             const isAfter22h = isSunday(date) ? document.getElementById('isAfter22hInput').checked : false;
 
-            if (!date || isNaN(lessons) || isNaN(xpBefore) || isNaN(xpAfter)) return alert('Remplissez tous les champs.');
-
-            const xpGained = xpAfter - xpBefore;
+            if (!date || isNaN(lessons)) return alert('Remplis la date et le nombre de leçons.');
+            const xpGained = parseInt(document.getElementById('xpAddInput').value);
+            if (isNaN(xpGained)) return alert("Mets l'XP à ajouter (ex: 150).");
+            const exclude = (editingIndex !== null) ? editingIndex : -1;
+            const xpBefore = getCycleXp(date, exclude);
+            const xpAfter = xpBefore + xpGained;
 
             if (editingIndex !== null) {
                 // Mode modification : on remplace la session existante
@@ -1068,8 +1125,7 @@
             localStorage.setItem('weeklingo_db', JSON.stringify(db));
             
             document.getElementById('lessonsInput').value = '';
-            document.getElementById('xpBeforeInput').value = xpAfter; 
-            document.getElementById('xpAfterInput').value = '';
+            document.getElementById('xpAddInput').value = '';
             document.getElementById('isAfter22hInput').checked = false;
             
             weekOffset = 0; 
@@ -1083,8 +1139,7 @@
 
             document.getElementById('dateInput').value = e.date;
             document.getElementById('lessonsInput').value = e.lessons;
-            document.getElementById('xpBeforeInput').value = e.xpBefore;
-            document.getElementById('xpAfterInput').value = e.xpAfter;
+            document.getElementById('xpAddInput').value = e.xpGained;
 
             checkSundayDisplay();
             if (isSunday(e.date)) {
@@ -1105,8 +1160,7 @@
         function cancelEdit() {
             exitEditMode();
             document.getElementById('lessonsInput').value = '';
-            document.getElementById('xpBeforeInput').value = '';
-            document.getElementById('xpAfterInput').value = '';
+            document.getElementById('xpAddInput').value = '';
             document.getElementById('dateInput').valueAsDate = new Date();
             document.getElementById('isAfter22hInput').checked = false;
             checkSundayDisplay();
@@ -1158,6 +1212,7 @@
 
             updateChartAndSummary();
             updateMonthChart();
+            refreshXpAuto();
         }
 
         // --- STATS GLOBAL (modal) ---
@@ -1746,5 +1801,5 @@ self.addEventListener('fetch', e => {
             if (wrap) wrap.innerHTML = '<div style="padding:12px;border-radius:12px;background:rgba(88,204,2,0.1);border:2px solid rgba(88,204,2,0.35);color:#58a700;font-weight:800;text-align:center;">✅ Weeklingo est installée sur ton appareil !</div>';
         });
     </script>
-<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a1566d43c84f1310',t:'MTc4MzA4NzMzNQ=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a1a2e7203d233ce7',t:'MTc4Mzg4OTI0NA=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a1566d43c84f1310',t:'MTc4MzA4NzMzNQ=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a1a2e7203d233ce7',t:'MTc4Mzg4OTI0NA=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a698c5d81bdc99b3',t:'MTc5NzIwNDc5Ng=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a698c5d81bdc99b3',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
